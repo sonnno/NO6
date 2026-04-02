@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cl.dao.TongzhiSendRecordDao">
+
+	<!-- 可根据自己的需求，是否要使用 -->
+    <resultMap type="com.cl.entity.TongzhiSendRecordEntity" id="tongzhiSendRecordMap">
+        <result property="tongzhiId" column="tongzhi_id"/>
+        <result property="tongzhibianhao" column="tongzhibianhao"/>
+        <result property="zhanghao" column="zhanghao"/>
+        <result property="shouji" column="shouji"/>
+        <result property="sendStatus" column="send_status"/>
+        <result property="retryCount" column="retry_count"/>
+        <result property="lastSendTime" column="last_send_time"/>
+        <result property="errorMessage" column="error_message"/>
+        <result property="sendType" column="send_type"/>
+    </resultMap>
+
+    <select id="selectListView"
+		resultType="com.cl.entity.view.TongzhiSendRecordView" >
+
+		SELECT  tongzhi_send_record.* FROM tongzhi_send_record  tongzhi_send_record 	        
+        <where> 1=1 ${ew.sqlSegment}</where>
+	</select>
+	
+	<select id="selectView"
+		resultType="com.cl.entity.view.TongzhiSendRecordView" >
+		SELECT * FROM tongzhi_send_record  tongzhi_send_record <where> 1=1 ${ew.sqlSegment}</where>
+	</select>
+
+
+
+</mapper>

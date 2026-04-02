@@ -28,12 +28,16 @@ import com.cl.entity.YishengyuyueEntity;
 import com.cl.entity.view.YishengyuyueView;
 
 import com.cl.service.YishengyuyueService;
+import com.cl.service.JiuzhentongzhiService;
+import com.cl.service.TongzhiSendRecordService;
 import com.cl.service.TokenService;
 import com.cl.utils.PageUtils;
 import com.cl.utils.R;
 import com.cl.utils.MPUtil;
 import com.cl.utils.MapUtils;
 import com.cl.utils.CommonUtil;
+import com.cl.entity.JiuzhentongzhiEntity;
+import com.cl.entity.TongzhiSendRecordEntity;
 
 /**
  * 医生预约
@@ -47,6 +51,12 @@ import com.cl.utils.CommonUtil;
 public class YishengyuyueController {
     @Autowired
     private YishengyuyueService yishengyuyueService;
+    
+    @Autowired
+    private JiuzhentongzhiService jiuzhentongzhiService;
+    
+    @Autowired
+    private TongzhiSendRecordService tongzhiSendRecordService;
 
 
 
@@ -173,6 +183,12 @@ public class YishengyuyueController {
     @SysLog("修改医生预约")
     public R update(@RequestBody YishengyuyueEntity yishengyuyue, HttpServletRequest request){
         //ValidatorUtils.validateEntity(yishengyuyue);
+        if(yishengyuyue.getSfsh() != null && "是".equals(yishengyuyue.getSfsh())) {
+            YishengyuyueEntity oldEntity = yishengyuyueService.selectById(yishengyuyue.getId());
+            if(oldEntity == null || !"是".equals(oldEntity.getSfsh())) {
+                createAndSendNotifications(yishengyuyue);
+            }
+        }
         yishengyuyueService.updateById(yishengyuyue);//全部更新
         return R.ok();
     }
@@ -190,9 +206,89 @@ public class YishengyuyueController {
             yishengyuyue.setSfsh(sfsh);
             yishengyuyue.setShhf(shhf);
             list.add(yishengyuyue);
+            
+            if("是".equals(sfsh)) {
+                createAndSendNotifications(yishengyuyue);
+            }
         }
         yishengyuyueService.updateBatchById(list);
         return R.ok();
+    }
+    
+    private void createAndSendNotifications(YishengyuyueEntity yuyue) {
+        List<JiuzhentongzhiEntity> notifications = new ArrayList<>();
+        
+        String[] types = {"预约确认", "就诊前1天提醒", "就诊前1小时提醒"};
+        
+        for(String type : types) {
+            JiuzhentongzhiEntity tongzhi = new JiuzhentongzhiEntity();
+            tongzhi.setTongzhibianhao(System.currentTimeMillis() + new Random().nextInt(1000) + "");
+            tongzhi.setYishengzhanghao(yuyue.getYishengzhanghao());
+            tongzhi.setDianhua(yuyue.getDianhua());
+            tongzhi.setJiuzhenshijian(yuyue.getYuyueshijian());
+            tongzhi.setTongzhishijian(new Date());
+            tongzhi.setZhanghao(yuyue.getZhanghao());
+            tongzhi.setShouji(yuyue.getShouji());
+            tongzhi.setTongzhibeizhu(type + "通知");
+            tongzhi.setSendStatus("待发送");
+            tongzhi.setRetryCount(0);
+            tongzhi.setTongzhiType(type);
+            tongzhi.setAddtime(new Date());
+            
+            jiuzhentongzhiService.insert(tongzhi);
+            notifications.add(tongzhi);
+        }
+        
+        for(JiuzhentongzhiEntity tongzhi : notifications) {
+            sendNotification(tongzhi);
+        }
+    }
+    
+    private void sendNotification(JiuzhentongzhiEntity tongzhi) {
+        tongzhi.setTongzhishijian(new Date());
+        
+        TongzhiSendRecordEntity record = new TongzhiSendRecordEntity();
+        record.setTongzhiId(tongzhi.getId());
+        record.setTongzhibianhao(tongzhi.getTongzhibianhao());
+        record.setZhanghao(tongzhi.getZhanghao());
+        record.setShouji(tongzhi.getShouji());
+        record.setSendStatus("发送中");
+        record.setRetryCount(0);
+        record.setLastSendTime(new Date());
+        record.setSendType(tongzhi.getTongzhiType());
+        record.setAddtime(new Date());
+        
+        tongzhiSendRecordService.insert(record);
+        
+        try {
+            boolean success = doSendNotification(tongzhi);
+            
+            if(success) {
+                tongzhi.setSendStatus("成功");
+                record.setSendStatus("成功");
+                record.setErrorMessage(null);
+            } else {
+                tongzhi.setSendStatus("失败");
+                record.setSendStatus("失败");
+                record.setErrorMessage("发送失败");
+            }
+        } catch (Exception e) {
+            tongzhi.setSendStatus("失败");
+            tongzhi.setRetryCount(1);
+            record.setSendStatus("失败");
+            record.setErrorMessage(e.getMessage());
+            e.printStackTrace();
+        }
+        
+        jiuzhentongzhiService.updateById(tongzhi);
+        tongzhiSendRecordService.updateById(record);
+    }
+    
+    private boolean doSendNotification(JiuzhentongzhiEntity tongzhi) {
+        System.out.println("正在发送通知到: " + tongzhi.getShouji());
+        System.out.println("通知类型: " + tongzhi.getTongzhiType());
+        System.out.println("就诊时间: " + tongzhi.getJiuzhenshijian());
+        return true;
     }
 
 

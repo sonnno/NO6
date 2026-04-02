@@ -23,6 +23,20 @@
 							</el-input>
 						</div>
 					</div>
+					<div class="search_view">
+						<div class="search_label">
+							发送状态：
+						</div>
+						<div class="search_box">
+							<el-select class="search_inp" v-model="searchQuery.sendStatus" placeholder="发送状态" clearable>
+								<el-option label="全部" value=""></el-option>
+								<el-option label="待发送" value="待发送"></el-option>
+								<el-option label="发送中" value="发送中"></el-option>
+								<el-option label="成功" value="成功"></el-option>
+								<el-option label="失败" value="失败"></el-option>
+							</el-select>
+						</div>
+					</div>
 					<div class="search_btn_view">
 						<el-button class="search_btn" type="primary" @click="searchClick()" size="small">搜索</el-button>
 					</div>
@@ -31,6 +45,10 @@
 					<el-button class="add_btn" type="success" @click="addClick" v-if="btnAuth('jiuzhentongzhi','新增')">
 						<i class="iconfont icon-xinzeng1"></i>
 						新增
+					</el-button>
+					<el-button class="del_btn" type="warning" :disabled="selRows.length?false:true" @click="manualSendBatchClick"  v-if="btnAuth('jiuzhentongzhi','修改')">
+						<i class="iconfont icon-dingdan3"></i>
+						批量手动发送
 					</el-button>
 					<el-button class="del_btn" type="danger" :disabled="selRows.length?false:true" @click="delClick(null)"  v-if="btnAuth('jiuzhentongzhi','删除')">
 						<i class="iconfont icon-shanchu4"></i>
@@ -133,13 +151,49 @@
 					:sortable='true'
 					align="left"
 					header-align="left"
+					prop="tongzhiType"
+					label="通知类型">
+					<template #default="scope">
+						{{scope.row.tongzhiType}}
+					</template>
+				</el-table-column>
+				<el-table-column min-width="120"
+					:resizable='true'
+					:sortable='true'
+					align="left"
+					header-align="left"
+					prop="sendStatus"
+					label="发送状态">
+					<template #default="scope">
+						<el-tag v-if="scope.row.sendStatus == '成功'" type="success">成功</el-tag>
+						<el-tag v-else-if="scope.row.sendStatus == '失败'" type="danger">失败</el-tag>
+						<el-tag v-else-if="scope.row.sendStatus == '发送中'" type="warning">发送中</el-tag>
+						<el-tag v-else type="info">待发送</el-tag>
+					</template>
+				</el-table-column>
+				<el-table-column min-width="120"
+					:resizable='true'
+					:sortable='true'
+					align="left"
+					header-align="left"
+					prop="retryCount"
+					label="重试次数">
+					<template #default="scope">
+						{{scope.row.retryCount || 0}}
+					</template>
+				</el-table-column>
+				<el-table-column min-width="140"
+					:resizable='true'
+					:sortable='true'
+					align="left"
+					header-align="left"
 					prop="tongzhibeizhu"
 					label="通知备注">
 					<template #default="scope">
 						{{scope.row.tongzhibeizhu}}
 					</template>
 				</el-table-column>
-				<el-table-column label="操作" width="300" :resizable='true' :sortable='true' align="left" header-align="left">
+				<el-table-column label="操作" width="400" :resizable='true' :sortable='true' align="left" header-align="left">
 					<template #default="scope">
 						<el-button class="view_btn" type="info" v-if=" btnAuth('jiuzhentongzhi','查看')" @click="infoClick(scope.row.id)">
 							<i class="iconfont icon-sousuo2"></i>
@@ -148,6 +202,10 @@
 						<el-button class="edit_btn" type="primary" @click="editClick(scope.row.id)" v-if=" btnAuth('jiuzhentongzhi','修改')">
 							<i class="iconfont icon-xiugai5"></i>
 							修改						</el-button>
+						<el-button class="cross_btn" type="warning" v-if="btnAuth('jiuzhentongzhi','修改')" @click="manualSendClick(scope.row.id)">
+							<i class="iconfont icon-dingdan3"></i>
+							手动发送
+						</el-button>
 						<el-button class="del_btn" type="danger" @click="delClick(scope.row.id)"  v-if="btnAuth('jiuzhentongzhi','删除')">
 							<i class="iconfont icon-shanchu4"></i>
 							删除						</el-button>
@@ -241,6 +299,9 @@
 		if(searchQuery.value.zhanghao&&searchQuery.value.zhanghao!=''){
 			params['zhanghao'] = '%' + searchQuery.value.zhanghao + '%'
 		}
+		if(searchQuery.value.sendStatus&&searchQuery.value.sendStatus!=''){
+			params['sendStatus'] = searchQuery.value.sendStatus
+		}
 		context.$http({
 			url: `${tableName}/page`,
 			method: 'get',
@@ -250,6 +311,49 @@
 			list.value = res.data.data.list
 			total.value = Number(res.data.data.total)
 		})
+	}
+	
+	const manualSendClick = (id) => {
+		ElMessageBox.confirm('是否手动发送此通知？', '提示', {
+			confirmButtonText: '是',
+			cancelButtonText: '否',
+			type: 'warning',
+		}).then(() => {
+			context.$http({
+				url: `${tableName}/manualSend/${id}`,
+				method: 'get',
+			}).then(res => {
+				context?.$toolUtil.message('发送完成', 'success',()=>{
+					getList()
+				})
+			})
+		}).catch(_ => {})
+	}
+	
+	const manualSendBatchClick = () => {
+		let ids = ref([])
+		if (selRows.value.length) {
+			for (let x in selRows.value) {
+				ids.value.push(selRows.value[x].id)
+			}
+		} else {
+			return false
+		}
+		ElMessageBox.confirm('是否批量手动发送选中的通知？', '提示', {
+			confirmButtonText: '是',
+			cancelButtonText: '否',
+			type: 'warning',
+		}).then(() => {
+			context.$http({
+				url: `${tableName}/manualSendBatch`,
+				method: 'post',
+				data: ids.value
+			}).then(res => {
+				context?.$toolUtil.message('批量发送完成', 'success',()=>{
+					getList()
+				})
+			})
+		}).catch(_ => {})
 	}
 	//删
 	const delClick = (id) => {

@@ -34,6 +34,8 @@ import com.cl.utils.R;
 import com.cl.utils.MPUtil;
 import com.cl.utils.MapUtils;
 import com.cl.utils.CommonUtil;
+import com.cl.service.TongzhiSendRecordService;
+import com.cl.entity.TongzhiSendRecordEntity;
 
 /**
  * 就诊通知
@@ -47,6 +49,9 @@ import com.cl.utils.CommonUtil;
 public class JiuzhentongzhiController {
     @Autowired
     private JiuzhentongzhiService jiuzhentongzhiService;
+    
+    @Autowired
+    private TongzhiSendRecordService tongzhiSendRecordService;
 
 
 
@@ -191,14 +196,86 @@ public class JiuzhentongzhiController {
         return R.ok();
     }
     
-	
-
-
-
-
-
-
-
-
+    /**
+     * 手动发送通知
+     */
+    @RequestMapping("/manualSend/{id}")
+    @Transactional
+    @SysLog("手动发送通知")
+    public R manualSend(@PathVariable("id") Long id){
+        JiuzhentongzhiEntity tongzhi = jiuzhentongzhiService.selectById(id);
+        if(tongzhi == null) {
+            return R.error("通知不存在");
+        }
+        
+        sendNotification(tongzhi);
+        
+        return R.ok("发送完成");
+    }
+    
+    /**
+     * 批量手动发送通知
+     */
+    @RequestMapping("/manualSendBatch")
+    @Transactional
+    @SysLog("批量手动发送通知")
+    public R manualSendBatch(@RequestBody Long[] ids){
+        for(Long id : ids) {
+            JiuzhentongzhiEntity tongzhi = jiuzhentongzhiService.selectById(id);
+            if(tongzhi != null) {
+                sendNotification(tongzhi);
+            }
+        }
+        return R.ok("批量发送完成");
+    }
+    
+    private void sendNotification(JiuzhentongzhiEntity tongzhi) {
+        tongzhi.setTongzhishijian(new Date());
+        
+        TongzhiSendRecordEntity record = new TongzhiSendRecordEntity();
+        record.setTongzhiId(tongzhi.getId());
+        record.setTongzhibianhao(tongzhi.getTongzhibianhao());
+        record.setZhanghao(tongzhi.getZhanghao());
+        record.setShouji(tongzhi.getShouji());
+        record.setSendStatus("发送中");
+        record.setRetryCount(tongzhi.getRetryCount() == null ? 0 : tongzhi.getRetryCount() + 1);
+        record.setLastSendTime(new Date());
+        record.setSendType(tongzhi.getTongzhiType());
+        record.setAddtime(new Date());
+        
+        tongzhiSendRecordService.insert(record);
+        
+        try {
+            boolean success = doSendNotification(tongzhi);
+            
+            if(success) {
+                tongzhi.setSendStatus("成功");
+                record.setSendStatus("成功");
+                record.setErrorMessage(null);
+            } else {
+                tongzhi.setSendStatus("失败");
+                record.setSendStatus("失败");
+                record.setErrorMessage("发送失败");
+            }
+        } catch (Exception e) {
+            tongzhi.setSendStatus("失败");
+            Integer retryCount = tongzhi.getRetryCount() == null ? 1 : tongzhi.getRetryCount() + 1;
+            tongzhi.setRetryCount(retryCount);
+            record.setSendStatus("失败");
+            record.setErrorMessage(e.getMessage());
+            e.printStackTrace();
+        }
+        
+        jiuzhentongzhiService.updateById(tongzhi);
+        tongzhiSendRecordService.updateById(record);
+    }
+    
+    private boolean doSendNotification(JiuzhentongzhiEntity tongzhi) {
+        System.out.println("正在发送通知到: " + tongzhi.getShouji());
+        System.out.println("通知类型: " + tongzhi.getTongzhiType());
+        System.out.println("就诊时间: " + tongzhi.getJiuzhenshijian());
+        return true;
+    }
+    
 
 }

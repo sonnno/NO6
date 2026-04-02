@@ -103,6 +103,24 @@ public class JiuzhentongzhiEntity<T> implements Serializable {
 					
 	private String tongzhibeizhu;
 	
+	/**
+	 * 发送状态
+	 */
+					
+	private String sendStatus;
+	
+	/**
+	 * 重试次数
+	 */
+					
+	private Integer retryCount;
+	
+	/**
+	 * 通知类型
+	 */
+					
+	private String tongzhiType;
+
 
 	@JsonFormat(locale="zh", timezone="GMT+8", pattern="yyyy-MM-dd HH:mm:ss")
 	@DateTimeFormat
@@ -216,6 +234,42 @@ public class JiuzhentongzhiEntity<T> implements Serializable {
 	 */
 	public String getTongzhibeizhu() {
 		return tongzhibeizhu;
+	}
+	/**
+	 * 设置：发送状态
+	 */
+	public void setSendStatus(String sendStatus) {
+		this.sendStatus = sendStatus;
+	}
+	/**
+	 * 获取：发送状态
+	 */
+	public String getSendStatus() {
+		return sendStatus;
+	}
+	/**
+	 * 设置：重试次数
+	 */
+	public void setRetryCount(Integer retryCount) {
+		this.retryCount = retryCount;
+	}
+	/**
+	 * 获取：重试次数
+	 */
+	public Integer getRetryCount() {
+		return retryCount;
+	}
+	/**
+	 * 设置：通知类型
+	 */
+	public void setTongzhiType(String tongzhiType) {
+		this.tongzhiType = tongzhiType;
+	}
+	/**
+	 * 获取：通知类型
+	 */
+	public String getTongzhiType() {
+		return tongzhiType;
 	}
 
 }

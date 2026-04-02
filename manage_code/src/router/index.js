@@ -22,6 +22,7 @@
 	import usersCenter from '@/views/users/center'
 	import yishengRegister from '@/views/yisheng/register'
 	import yishengCenter from '@/views/yisheng/center'
+ 	import tongzhisendrecord from '@/views/tongzhisendrecord/list'
 
 export const routes = [{
 		path: '/login',
@@ -138,6 +139,11 @@ export const routes = [{
 			path: '/config',
 			name: '轮播图',
 			component: config
+		}
+		,{
+			path: '/tongzhisendrecord',
+			name: '通知发送记录',
+			component: tongzhisendrecord
 		}
 		]
 	},
