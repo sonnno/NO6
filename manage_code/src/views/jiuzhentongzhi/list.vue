@@ -33,10 +33,14 @@
 						新增
 					</el-button>
 					<el-button class="del_btn" type="danger" :disabled="selRows.length?false:true" @click="delClick(null)"  v-if="btnAuth('jiuzhentongzhi','删除')">
-						<i class="iconfont icon-shanchu4"></i>
-						删除
-					</el-button>
-				</div>
+					<i class="iconfont icon-shanchu4"></i>
+					删除
+				</el-button>
+				<el-button class="send_btn" type="warning" :disabled="selRows.length?false:true" @click="sendNowBatchClick()">
+					<i class="iconfont icon-fasong1"></i>
+					批量推送
+				</el-button>
+			</div>
 			</div>
 			<el-table
 				v-loading="listLoading"
@@ -139,7 +143,94 @@
 						{{scope.row.tongzhibeizhu}}
 					</template>
 				</el-table-column>
-				<el-table-column label="操作" width="300" :resizable='true' :sortable='true' align="left" header-align="left">
+				<el-table-column min-width="140"
+					:resizable='true'
+					:sortable='true'
+					align="left"
+					header-align="left"
+					prop="yuyuebianhao"
+					label="预约编号">
+					<template #default="scope">
+						{{scope.row.yuyuebianhao}}
+					</template>
+				</el-table-column>
+				<el-table-column min-width="140"
+					:resizable='true'
+					:sortable='true'
+					align="left"
+					header-align="left"
+					prop="tongzhileixing"
+					label="通知类型">
+					<template #default="scope">
+						<el-tag v-if="scope.row.tongzhileixing==1" type="success">预约成功通知</el-tag>
+						<el-tag v-else-if="scope.row.tongzhileixing==2" type="warning">就诊前一天提醒</el-tag>
+						<el-tag v-else-if="scope.row.tongzhileixing==3" type="primary">就诊当天提醒</el-tag>
+						<span v-else>-</span>
+					</template>
+				</el-table-column>
+				<el-table-column min-width="120"
+					:resizable='true'
+					:sortable='true'
+					align="left"
+					header-align="left"
+					prop="fasongzhuangtai"
+					label="发送状态">
+					<template #default="scope">
+						<el-tag v-if="scope.row.fasongzhuangtai==0" type="info">待发送</el-tag>
+						<el-tag v-else-if="scope.row.fasongzhuangtai==1" type="success">发送成功</el-tag>
+						<el-tag v-else-if="scope.row.fasongzhuangtai==2" type="danger">发送失败</el-tag>
+						<span v-else>-</span>
+					</template>
+				</el-table-column>
+				<el-table-column min-width="140"
+					:resizable='true'
+					:sortable='true'
+					align="left"
+					header-align="left"
+					prop="shibaiyuanyin"
+					label="失败原因">
+					<template #default="scope">
+						<span v-if="scope.row.fasongzhuangtai==2" style="color: #f56c6c;">{{scope.row.shibaiyuanyin || '-'}}</span>
+						<span v-else>-</span>
+					</template>
+				</el-table-column>
+				<el-table-column min-width="100"
+					:resizable='true'
+					:sortable='true'
+					align="left"
+					header-align="left"
+					prop="chongshicishu"
+					label="重试次数">
+					<template #default="scope">
+						{{scope.row.chongshicishu || 0}}
+					</template>
+				</el-table-column>
+				<el-table-column min-width="120"
+					:resizable='true'
+					:sortable='true'
+					align="left"
+					header-align="left"
+					prop="jieshouzhuangtai"
+					label="接收状态">
+					<template #default="scope">
+						<el-tag v-if="scope.row.jieshouzhuangtai==0" type="info">未接收</el-tag>
+						<el-tag v-else-if="scope.row.jieshouzhuangtai==1" type="success">已接收</el-tag>
+						<el-tag v-else-if="scope.row.jieshouzhuangtai==2" type="primary">已读</el-tag>
+						<span v-else>-</span>
+					</template>
+				</el-table-column>
+				<el-table-column min-width="140"
+					:resizable='true'
+					:sortable='true'
+					align="left"
+					header-align="left"
+					prop="jieshoushijian"
+					label="接收时间">
+					<template #default="scope">
+						{{scope.row.jieshoushijian || '-'}}
+					</template>
+				</el-table-column>
+				<el-table-column label="操作" width="350" :resizable='true' :sortable='true' align="left" header-align="left">
 					<template #default="scope">
 						<el-button class="view_btn" type="info" v-if=" btnAuth('jiuzhentongzhi','查看')" @click="infoClick(scope.row.id)">
 							<i class="iconfont icon-sousuo2"></i>
@@ -151,6 +242,14 @@
 						<el-button class="del_btn" type="danger" @click="delClick(scope.row.id)"  v-if="btnAuth('jiuzhentongzhi','删除')">
 							<i class="iconfont icon-shanchu4"></i>
 							删除						</el-button>
+						<el-button class="sendnow_btn" type="primary" v-if="scope.row.fasongzhuangtai!=1" @click="sendNowClick(scope.row.id)">
+							<i class="iconfont icon-fasong1"></i>
+							立即推送
+						</el-button>
+						<el-button class="retry_btn" type="warning" v-if="scope.row.fasongzhuangtai==2" @click="retryClick(scope.row.id)">
+							<i class="iconfont icon-shuaxin4"></i>
+							重试
+						</el-button>
 						<el-button class="cross_btn" v-if="btnAuth('jiuzhentongzhi','签到')" type="success" @click="jiuzhenqiandaoCrossAddOrUpdateHandler(scope.row,'cross','','','','')">
 							<i class="iconfont icon-dingdan3"></i>
 							签到
@@ -332,6 +431,81 @@
 		else if(selRows.value.length){
 			formRef.value.init(selRows.value[0].id,'info')
 		}
+	}
+	// 重试发送
+	const retryClick = (id) => {
+		ElMessageBox.confirm('确定要重试发送该通知吗？', '提示', {
+			confirmButtonText: '确定',
+			cancelButtonText: '取消',
+			type: 'warning',
+		}).then(() => {
+			context.$http({
+				url: `${tableName}/retry/${id}`,
+				method: 'post'
+			}).then(res => {
+				context?.$toolUtil.message(res.data.msg || '重试成功', 'success',()=>{
+					getList()
+				})
+			})
+		}).catch(_ => {})
+	}
+	// 立即推送
+	const sendNowClick = (id) => {
+		ElMessageBox.confirm('确定要立即推送该通知吗？', '提示', {
+			confirmButtonText: '确定',
+			cancelButtonText: '取消',
+			type: 'warning',
+		}).then(() => {
+			context.$http({
+				url: `${tableName}/sendNow/${id}`,
+				method: 'post'
+			}).then(res => {
+				if(res.data.code == 0){
+					context?.$toolUtil.message(res.data.msg || '推送成功', 'success',()=>{
+						getList()
+					})
+				} else {
+					context?.$toolUtil.message(res.data.msg || '推送失败', 'error')
+				}
+			})
+		}).catch(_ => {})
+	}
+	// 批量推送
+	const sendNowBatchClick = () => {
+		if(!selRows.value.length){
+			context?.$toolUtil.message('请选择要推送的通知', 'error')
+			return
+		}
+		let ids = []
+		for (let x in selRows.value) {
+			// 只选择未发送成功的
+			if(selRows.value[x].fasongzhuangtai != 1){
+				ids.push(selRows.value[x].id)
+			}
+		}
+		if(ids.length == 0){
+			context?.$toolUtil.message('选中的通知都已发送成功', 'error')
+			return
+		}
+		ElMessageBox.confirm(`确定要立即推送选中的${ids.length}条通知吗？`, '提示', {
+			confirmButtonText: '确定',
+			cancelButtonText: '取消',
+			type: 'warning',
+		}).then(() => {
+			context.$http({
+				url: `${tableName}/sendNowBatch`,
+				method: 'post',
+				data: ids
+			}).then(res => {
+				if(res.data.code == 0){
+					context?.$toolUtil.message(res.data.msg || '批量推送完成', 'success',()=>{
+						getList()
+					})
+				} else {
+					context?.$toolUtil.message(res.data.msg || '推送失败', 'error')
+				}
+			})
+		}).catch(_ => {})
 	}
 	// 表单
 	// 预览文件

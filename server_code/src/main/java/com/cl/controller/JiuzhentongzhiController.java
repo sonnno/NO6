@@ -28,6 +28,7 @@ import com.cl.entity.JiuzhentongzhiEntity;
 import com.cl.entity.view.JiuzhentongzhiView;
 
 import com.cl.service.JiuzhentongzhiService;
+import com.cl.service.NotificationService;
 import com.cl.service.TokenService;
 import com.cl.utils.PageUtils;
 import com.cl.utils.R;
@@ -47,6 +48,9 @@ import com.cl.utils.CommonUtil;
 public class JiuzhentongzhiController {
     @Autowired
     private JiuzhentongzhiService jiuzhentongzhiService;
+    
+    @Autowired
+    private NotificationService notificationService;
 
 
 
@@ -191,14 +195,129 @@ public class JiuzhentongzhiController {
         return R.ok();
     }
     
-	
+    /**
+     * 更新接收状态
+     */
+    @RequestMapping("/updateReceiveStatus/{id}")
+    @Transactional
+    @SysLog("更新接收状态")
+    public R updateReceiveStatus(@PathVariable("id") Long id, @RequestParam Integer status){
+        JiuzhentongzhiEntity jiuzhentongzhi = jiuzhentongzhiService.selectById(id);
+        if(jiuzhentongzhi == null){
+            return R.error("通知记录不存在");
+        }
+        jiuzhentongzhi.setJieshouzhuangtai(status);
+        jiuzhentongzhi.setJieshoushijian(new Date());
+        jiuzhentongzhiService.updateById(jiuzhentongzhi);
+        return R.ok();
+    }
+    
+    /**
+     * 手动重试发送失败的通知
+     */
+    @RequestMapping("/retry/{id}")
+    @Transactional
+    @SysLog("重试发送通知")
+    public R retry(@PathVariable("id") Long id){
+        JiuzhentongzhiEntity jiuzhentongzhi = jiuzhentongzhiService.selectById(id);
+        if(jiuzhentongzhi == null){
+            return R.error("通知记录不存在");
+        }
+        if(jiuzhentongzhi.getFasongzhuangtai() != 2){
+            return R.error("只有发送失败的通知才能重试");
+        }
+        // 重置状态为待发送
+        jiuzhentongzhi.setFasongzhuangtai(0);
+        jiuzhentongzhi.setShibaiyuanyin(null);
+        jiuzhentongzhiService.updateById(jiuzhentongzhi);
+        return R.ok("已加入重试队列");
+    }
+    
+    /**
+     * 批量重试
+     */
+    @RequestMapping("/retryBatch")
+    @Transactional
+    @SysLog("批量重试发送通知")
+    public R retryBatch(@RequestBody Long[] ids){
+        List<JiuzhentongzhiEntity> list = new ArrayList<>();
+        for(Long id : ids) {
+            JiuzhentongzhiEntity jiuzhentongzhi = jiuzhentongzhiService.selectById(id);
+            if(jiuzhentongzhi != null && jiuzhentongzhi.getFasongzhuangtai() == 2){
+                jiuzhentongzhi.setFasongzhuangtai(0);
+                jiuzhentongzhi.setShibaiyuanyin(null);
+                list.add(jiuzhentongzhi);
+            }
+        }
+        if(list.isEmpty()){
+            return R.error("没有可重试的通知记录");
+        }
+        jiuzhentongzhiService.updateBatchById(list);
+        return R.ok("批量重试成功，共" + list.size() + "条记录");
+    }
 
+    /**
+     * 手动推送通知（立即发送）
+     */
+    @RequestMapping("/sendNow/{id}")
+    @Transactional
+    @SysLog("手动推送通知")
+    public R sendNow(@PathVariable("id") Long id){
+        JiuzhentongzhiEntity jiuzhentongzhi = jiuzhentongzhiService.selectById(id);
+        if(jiuzhentongzhi == null){
+            return R.error("通知记录不存在");
+        }
+        if(jiuzhentongzhi.getFasongzhuangtai() == 1){
+            return R.error("该通知已发送成功，无需重复推送");
+        }
+        
+        // 调用通知服务立即发送
+        boolean success = notificationService.sendNotification(jiuzhentongzhi);
+        
+        if(success){
+            return R.ok("通知推送成功");
+        } else {
+            return R.error("通知推送失败，原因：" + jiuzhentongzhi.getShibaiyuanyin());
+        }
+    }
 
-
-
-
-
-
-
+    /**
+     * 批量手动推送通知
+     */
+    @RequestMapping("/sendNowBatch")
+    @Transactional
+    @SysLog("批量手动推送通知")
+    public R sendNowBatch(@RequestBody Long[] ids){
+        int successCount = 0;
+        int failCount = 0;
+        List<String> failMessages = new ArrayList<>();
+        
+        for(Long id : ids) {
+            JiuzhentongzhiEntity jiuzhentongzhi = jiuzhentongzhiService.selectById(id);
+            if(jiuzhentongzhi == null){
+                failCount++;
+                continue;
+            }
+            if(jiuzhentongzhi.getFasongzhuangtai() == 1){
+                continue; // 已发送成功的跳过
+            }
+            
+            // 调用通知服务立即发送
+            boolean success = notificationService.sendNotification(jiuzhentongzhi);
+            if(success){
+                successCount++;
+            } else {
+                failCount++;
+                failMessages.add("ID:" + id + " - " + jiuzhentongzhi.getShibaiyuanyin());
+            }
+        }
+        
+        String msg = "推送完成：成功" + successCount + "条，失败" + failCount + "条";
+        if(failCount > 0 && !failMessages.isEmpty()){
+            msg += "；失败原因：" + String.join("；", failMessages.subList(0, Math.min(3, failMessages.size())));
+        }
+        
+        return R.ok(msg);
+    }
 
 }

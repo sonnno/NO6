@@ -28,6 +28,7 @@ import com.cl.entity.YishengyuyueEntity;
 import com.cl.entity.view.YishengyuyueView;
 
 import com.cl.service.YishengyuyueService;
+import com.cl.service.NotificationService;
 import com.cl.service.TokenService;
 import com.cl.utils.PageUtils;
 import com.cl.utils.R;
@@ -47,6 +48,9 @@ import com.cl.utils.CommonUtil;
 public class YishengyuyueController {
     @Autowired
     private YishengyuyueService yishengyuyueService;
+    
+    @Autowired
+    private NotificationService notificationService;
 
 
 
@@ -173,7 +177,18 @@ public class YishengyuyueController {
     @SysLog("修改医生预约")
     public R update(@RequestBody YishengyuyueEntity yishengyuyue, HttpServletRequest request){
         //ValidatorUtils.validateEntity(yishengyuyue);
+        
+        // 获取修改前的数据，检查是否是审核操作
+        YishengyuyueEntity oldYuyue = yishengyuyueService.selectById(yishengyuyue.getId());
+        boolean isApproving = oldYuyue != null && !"是".equals(oldYuyue.getSfsh()) && "是".equals(yishengyuyue.getSfsh());
+        
         yishengyuyueService.updateById(yishengyuyue);//全部更新
+        
+        // 如果是审核通过操作，自动创建通知记录
+        if(isApproving) {
+            notificationService.createNotifications(yishengyuyue);
+        }
+        
         return R.ok();
     }
 
@@ -190,6 +205,11 @@ public class YishengyuyueController {
             yishengyuyue.setSfsh(sfsh);
             yishengyuyue.setShhf(shhf);
             list.add(yishengyuyue);
+            
+            // 如果审核通过，自动创建通知记录
+            if("是".equals(sfsh)) {
+                notificationService.createNotifications(yishengyuyue);
+            }
         }
         yishengyuyueService.updateBatchById(list);
         return R.ok();
